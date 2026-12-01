@@ -50,6 +50,8 @@ spec:
             createBuckets:
               - name: record-photos
                 anonymousRead: false
+              - name: bonsai-photos
+                anonymousRead: false
           service:
             type: ClusterIP
           resources:
