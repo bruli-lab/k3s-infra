@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: heartbeat
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: monitoring
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/bruli-lab/k3s-infra.git
+    targetRevision: main
+    path: apps/heartbeat/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: heartbeat
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

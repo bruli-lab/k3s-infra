@@ -1,0 +1,54 @@
+# Dead man's switch: pings an external service every 5 minutes. The alert is
+# sent from outside the cluster when the pings stop arriving.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: heartbeat
+  namespace: heartbeat
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 180
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ping
+              image: curlimages/curl:8.24.0
+              command: ["curl"]
+              args:
+                - "-fsS"
+                - "--max-time"
+                - "10"
+                - "--retry"
+                - "3"
+                - "--retry-all-errors"
+                - "--output"
+                - "/dev/null"
+                - "$(PING_URL)"
+              env:
+                - name: PING_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: heartbeat
+                      key: PING_URL
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: { cpu: "10m", memory: "16Mi" }
+                limits: { cpu: "100m", memory: "64Mi" }
