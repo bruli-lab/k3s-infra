@@ -38,9 +38,8 @@ spec:
               value: "8080"
             - name: DOMAIN
               value: https://vault.bru-li.me
-            # Only "true" while the first account is created
             - name: SIGNUPS_ALLOWED
-              value: "true"
+              value: "false"
             - name: INVITATIONS_ALLOWED
               value: "false"
             - name: SHOW_PASSWORD_HINT
