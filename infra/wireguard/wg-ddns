@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Keeps vpn.bru-li.me pointing at the home public IP (DNS only, not proxied).
+#   wg-ddns set-token   asks for the Cloudflare token and enables the timer
+#   wg-ddns update      updates the record if the IP changed
+set -euo pipefail
+umask 077
+
+zone=bru-li.me
+record=vpn.bru-li.me
+auth=/etc/wg-ddns/auth
+api=https://api.cloudflare.com/client/v4
+
+die() { echo "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "Run it with sudo"
+
+# The token is read from a file so that it never shows up in the process list
+cf() {
+  local out
+  out="$(curl -sS --max-time 20 -H "@$auth" -H 'Content-Type: application/json' "$@")"
+  jq -e '.success' >/dev/null <<<"$out" || die "Cloudflare error: $(jq -c '.errors' <<<"$out")"
+  echo "$out"
+}
+
+update() {
+  [ -s "$auth" ] || die "No token yet: run wg-ddns set-token"
+  local ip zone_id current id body
+  ip="$(curl -4 -fsS --max-time 10 https://1.1.1.1/cdn-cgi/trace | sed -n 's/^ip=//p')"
+  [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "Could not get the public IP"
+  zone_id="$(cf "$api/zones?name=$zone" | jq -r '.result[0].id // empty')"
+  [ -n "$zone_id" ] || die "Zone $zone not visible with this token"
+  current="$(cf "$api/zones/$zone_id/dns_records?type=A&name=$record")"
+  id="$(jq -r '.result[0].id // empty' <<<"$current")"
+  if [ -n "$id" ] && jq -e --arg ip "$ip" '.result[0] | .content == $ip and .proxied == false' >/dev/null <<<"$current"; then
+    echo "No change"
+    return
+  fi
+  body="$(jq -n --arg name "$record" --arg ip "$ip" '{type:"A",name:$name,content:$ip,ttl:60,proxied:false}')"
+  if [ -n "$id" ]; then
+    cf -X PUT "$api/zones/$zone_id/dns_records/$id" --data "$body" >/dev/null
+  else
+    cf -X POST "$api/zones/$zone_id/dns_records" --data "$body" >/dev/null
+  fi
+  echo "$record updated"
+}
+
+case "${1:-}" in
+  set-token)
+    read -rsp "Cloudflare token: " token; echo
+    [ -n "$token" ] || die "Empty token"
+    install -d -m 0700 /etc/wg-ddns
+    printf 'Authorization: Bearer %s\n' "$token" > "$auth"
+    update
+    systemctl enable --now wg-ddns.timer
+    ;;
+  update) update ;;
+  *) die "Usage: wg-ddns set-token | update" ;;
+esac

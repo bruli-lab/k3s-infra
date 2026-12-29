@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Manages VPN devices. The device private key is shown once and never stored.
+#   wg-peer add <name> [--qr]   wg-peer remove <name>   wg-peer list
+set -euo pipefail
+umask 077
+
+conf=/etc/wireguard/wg0.conf
+endpoint=vpn.bru-li.me:51820
+allowed=10.8.0.1/32,192.168.1.19/32,192.168.1.20/32
+
+die() { echo "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "Run it with sudo"
+reload() { wg syncconf wg0 <(wg-quick strip wg0); }
+
+cmd="${1:-}"
+name="${2:-}"
+if [ "$cmd" = add ] || [ "$cmd" = remove ]; then
+  [[ "$name" =~ ^[a-z0-9-]+$ ]] || die "Device name: lowercase letters, digits and hyphens"
+fi
+
+case "$cmd" in
+  add)
+    if grep -qx "# BEGIN $name" "$conf"; then die "Device $name already exists"; fi
+    ip=""
+    for n in $(seq 2 254); do
+      if ! grep -qF "AllowedIPs = 10.8.0.$n/32" "$conf"; then ip="10.8.0.$n"; break; fi
+    done
+    [ -n "$ip" ] || die "No free addresses"
+    private="$(wg genkey)"
+    public="$(wg pubkey <<<"$private")"
+    psk="$(wg genpsk)"
+    cat >> "$conf" <<EOF
+# BEGIN $name
+[Peer]
+PublicKey = $public
+PresharedKey = $psk
+AllowedIPs = $ip/32
+# END $name
+EOF
+    reload
+    client="[Interface]
+PrivateKey = $private
+Address = $ip/32
+MTU = 1412
+
+[Peer]
+PublicKey = $(wg show wg0 public-key)
+PresharedKey = $psk
+Endpoint = $endpoint
+AllowedIPs = $allowed
+PersistentKeepalive = 25"
+    if [ "${3:-}" = --qr ]; then qrencode -t ansiutf8 <<<"$client"; else echo "$client"; fi
+    ;;
+  remove)
+    grep -qx "# BEGIN $name" "$conf" || die "Device $name does not exist"
+    sed -i "/^# BEGIN $name\$/,/^# END $name\$/d" "$conf"
+    reload
+    echo "Removed $name"
+    ;;
+  list)
+    awk '/^# BEGIN /{n=$3} /^AllowedIPs/{print n, $3}' "$conf"
+    wg show wg0 latest-handshakes
+    ;;
+  *) die "Usage: wg-peer add <name> [--qr] | remove <name> | list" ;;
+esac

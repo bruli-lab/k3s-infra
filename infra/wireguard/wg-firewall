@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Limits what VPN clients can reach. Called by systemd before wg0 starts.
+# Filtering is done in the raw table, before kube-proxy rewrites destinations.
+set -euo pipefail
+
+iface=wg0
+subnet=10.8.0.0/24
+chain=WG-CASA
+
+down() {
+  iptables -w -t raw -D PREROUTING -i "$iface" -j "$chain" 2>/dev/null || true
+  iptables -w -t raw -F "$chain" 2>/dev/null || true
+  iptables -w -t raw -X "$chain" 2>/dev/null || true
+  iptables -w -t nat -D POSTROUTING -s "$subnet" ! -o "$iface" -j MASQUERADE 2>/dev/null || true
+}
+
+up() {
+  down
+  iptables -w -t raw -N "$chain"
+  # Traefik (Vaultwarden and the other internal services)
+  iptables -w -t raw -A "$chain" -d 192.168.1.20 -p tcp -m multiport --dports 80,443 -j RETURN
+  # K3s API
+  iptables -w -t raw -A "$chain" -d 192.168.1.19 -p tcp --dport 6443 -j RETURN
+  # Ping to the VPN server and the two addresses above
+  for ip in 10.8.0.1 192.168.1.19 192.168.1.20; do
+    iptables -w -t raw -A "$chain" -d "$ip" -p icmp -j RETURN
+  done
+  iptables -w -t raw -A "$chain" -j DROP
+  iptables -w -t raw -I PREROUTING -i "$iface" -j "$chain"
+  # Other nodes and pods have no route back to the VPN subnet
+  iptables -w -t nat -A POSTROUTING -s "$subnet" ! -o "$iface" -j MASQUERADE
+}
+
+case "${1:-}" in
+  up) up ;;
+  down) down ;;
+  *) echo "Usage: $0 up|down" >&2; exit 2 ;;
+esac
