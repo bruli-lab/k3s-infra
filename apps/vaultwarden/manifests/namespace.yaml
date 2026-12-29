@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vaultwarden
+  annotations:
+    # Deleting the namespace would delete the passwords with it
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
