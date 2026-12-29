@@ -20,12 +20,22 @@ id="${2:-$(stowmark snapshot list --json --repo "$REPO" --private-key "$key" 2>/
 stowmark snapshot restore --id "$id" --repo "$REPO" --private-key "$key" --destination "$dest" --no-progress
 [ -s "$dest/db.sqlite3" ] || { echo "The backup has no database" >&2; exit 1; }
 
+# The web vault only works over HTTPS, also on localhost
+mkdir "$dest/tls"
+openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=localhost \
+  -addext subjectAltName=DNS:localhost \
+  -keyout "$dest/tls/key.pem" -out "$dest/tls/cert.pem" 2>/dev/null
+dest="$(readlink -f "$dest")"
+
 cat <<EOF
 
 Backup $id restored in $dest. To look inside it:
 
-  docker run --rm --user "\$(id -u):\$(id -g)" -p 127.0.0.1:8222:8080 -e ROCKET_PORT=8080 \\
-    -e DOMAIN=http://localhost:8222 -v "$dest:/data" vaultwarden/server:1.38.0-alpine
+  docker run --rm --user "\$(id -u):\$(id -g)" -p 127.0.0.1:8222:8080 \\
+    -e ROCKET_PORT=8080 -e DOMAIN=https://localhost:8222 \\
+    -e 'ROCKET_TLS={certs="/data/tls/cert.pem",key="/data/tls/key.pem"}' \\
+    -v "$dest:/data" vaultwarden/server:1.38.0-alpine
 
-Then open http://localhost:8222 and log in. Delete $dest afterwards.
+Then open https://localhost:8222, accept the certificate warning and log in.
+Delete $dest afterwards.
 EOF
