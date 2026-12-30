@@ -6,3 +6,4 @@ resources:
   - externalsecret.yaml
   - service.yaml
   - statefulset-18.yaml
+  - statefulset-19.yaml
