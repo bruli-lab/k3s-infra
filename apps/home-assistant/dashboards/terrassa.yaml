@@ -1,0 +1,173 @@
+# Dashboard of Home Assistant. It is not deployed from here: paste it in
+# the raw configuration editor of the dashboard.
+views:
+  - title: Terrassa
+    path: terrassa
+    icon: mdi:tree
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bonsai gran
+            icon: mdi:tree
+            heading_style: title
+          - type: gauge
+            entity: sensor.bonsai_big_bonsai_big_soil_moisture
+            name: Humitat de la terra
+            unit: "%"
+            min: 0
+            max: 100
+            needle: true
+            segments: # 40 % is the low humidity of watersystem-ml
+              - {from: 0, color: "#db4437"}
+              - {from: 40, color: "#43a047"}
+          - type: tile
+            entity: sensor.bonsai_big_bonsai_big_soil_temperature
+            name: Temperatura de la terra
+            color: orange
+            grid_options: {columns: 12}
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bonsai petit
+            icon: mdi:sprout
+            heading_style: title
+          - type: gauge
+            entity: sensor.bonsai_small_bonsai_small_soil_moisture
+            name: Humitat de la terra
+            unit: "%"
+            min: 0
+            max: 100
+            needle: true
+            segments: # 40 % is the low humidity of watersystem-ml
+              - {from: 0, color: "#db4437"}
+              - {from: 40, color: "#43a047"}
+          - type: tile
+            entity: sensor.bonsai_small_bonsai_small_soil_temperature
+            name: Temperatura de la terra
+            color: orange
+            grid_options: {columns: 12}
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Ara a la terrassa
+            icon: mdi:weather-partly-cloudy
+            heading_style: title
+          - type: tile
+            entity: sensor.bonsai_ambient_temperature
+            name: Temperatura
+            color: orange
+          - type: tile
+            entity: sensor.bonsai_ambient_humidity
+            name: Humitat
+            color: blue
+          - type: tile
+            entity: binary_sensor.bonsai_rain
+            name: Pluja
+            icon: mdi:weather-rainy
+            color: blue
+            grid_options: {columns: 12}
+          - type: button
+            name: Parla amb hai
+            icon: mdi:chat-processing
+            icon_height: 32px
+            grid_options: {columns: 12, rows: 1}
+            tap_action:
+              action: assist
+              pipeline_id: preferred
+          - type: weather-forecast
+            entity: weather.forecast_casa
+            name: Previsió
+            forecast_type: daily
+            show_current: false
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Evolució de la humitat
+            icon: mdi:water-percent
+            heading_style: title
+          - type: history-graph
+            title: Últims 2 dies
+            hours_to_show: 48
+            min_y_axis: 0
+            max_y_axis: 100
+            entities: &humitat
+              - {entity: sensor.bonsai_big_bonsai_big_soil_moisture, name: Gran}
+              - {entity: sensor.bonsai_small_bonsai_small_soil_moisture, name: Petit}
+          - type: statistics-graph
+            title: Mitjana diària, 30 dies
+            chart_type: line
+            period: day
+            days_to_show: 30
+            stat_types: [mean]
+            min_y_axis: 0
+            max_y_axis: 100
+            entities: *humitat
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Evolució de la temperatura
+            icon: mdi:thermometer
+            heading_style: title
+          - type: history-graph
+            title: Últims 2 dies
+            hours_to_show: 48
+            entities:
+              - {entity: sensor.bonsai_big_bonsai_big_soil_temperature, name: Gran}
+              - {entity: sensor.bonsai_small_bonsai_small_soil_temperature, name: Petit}
+              - {entity: sensor.bonsai_ambient_temperature, name: Ambient}
+          - type: statistics-graph
+            title: Mitjana diària, 30 dies
+            chart_type: line
+            period: day
+            days_to_show: 30
+            stat_types: [mean]
+            entities:
+              - {entity: sensor.bonsai_big_bonsai_big_soil_temperature, name: Gran}
+              - {entity: sensor.bonsai_small_bonsai_small_soil_temperature, name: Petit}
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Llista de la compra
+            icon: mdi:cart
+            heading_style: title
+          - type: todo-list
+            entity: todo.lista_de_la_compra
+
+  - title: Sensors
+    path: sensors
+    icon: mdi:chip
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Sensor del bonsai gran, icon: "mdi:tree", heading_style: title}
+          - {type: tile, entity: binary_sensor.bonsai_big_bonsai_big_status, name: Connexió}
+          - {type: tile, entity: sensor.bonsai_big_bonsai_big_wifi_signal, name: Senyal Wi-Fi}
+          - {type: tile, entity: sensor.bonsai_big_bonsai_big_soil_moisture_voltage, name: Voltatge}
+          - {type: tile, entity: binary_sensor.bonsai_big_bonsai_big_soil_moisture_voltage_invalid, name: Lectura errònia}
+          - {type: tile, entity: button.bonsai_big_bonsai_big_measure_soil_now, name: Mesura la humitat, icon: "mdi:water-sync", hide_state: true, tap_action: {action: toggle}}
+          - {type: tile, entity: button.bonsai_big_bonsai_big_measure_temperature_now, name: Mesura la temperatura, icon: "mdi:thermometer", hide_state: true, tap_action: {action: toggle}}
+      - type: grid
+        cards:
+          - {type: heading, heading: Sensor del bonsai petit, icon: "mdi:sprout", heading_style: title}
+          - {type: tile, entity: binary_sensor.bonsai_small_bonsai_small_status, name: Connexió}
+          - {type: tile, entity: sensor.bonsai_small_bonsai_small_wifi_signal, name: Senyal Wi-Fi}
+          - {type: tile, entity: sensor.bonsai_small_bonsai_small_soil_moisture_voltage, name: Voltatge}
+          - {type: tile, entity: binary_sensor.bonsai_small_bonsai_small_soil_moisture_voltage_invalid, name: Lectura errònia}
+          - {type: tile, entity: button.bonsai_small_bonsai_small_measure_soil_now, name: Mesura la humitat, icon: "mdi:water-sync", hide_state: true, tap_action: {action: toggle}}
+          - {type: tile, entity: button.bonsai_small_bonsai_small_measure_temperature_now, name: Mesura la temperatura, icon: "mdi:thermometer", hide_state: true, tap_action: {action: toggle}}
