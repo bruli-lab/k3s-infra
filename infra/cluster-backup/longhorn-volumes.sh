@@ -4,10 +4,9 @@
 # apps/longhorn/manifests/backup-check.yaml.
 #   ./longhorn-volumes.sh [--dry-run=server]
 # Left out on purpose:
-#   prometheus-server, storage-loki-0, tempo-minio: big, always changing, not needed
+#   prometheus-server, storage-loki-0: big, always changing, not needed
 #   vaultwarden-data, postgres: they have their own encrypted backups
 #   nats-js-nats-*: messages in transit
-#   unifi-*: not in use
 set -euo pipefail
 
 volumes=(
