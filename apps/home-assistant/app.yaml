@@ -83,6 +83,31 @@ spec:
                     - sensor.bonsai_*_soil_moisture
                     - sensor.bonsai_*_soil_moisture_voltage
                     - sensor.bonsai_*_soil_temperature
+
+              rest:
+                - resource: "http://192.168.1.10:8080/weather"
+                  scan_interval: 600
+                  timeout: 10
+                  headers:
+                    Authorization: !secret irrigation_api_authorization
+                  sensor:
+                    - name: "Bonsai Ambient Temperature"
+                      unique_id: bonsai_ambient_temperature
+                      value_template: '{{ "{{ value_json.temperature | round(1) }}" }}'
+                      unit_of_measurement: "°C"
+                      device_class: temperature
+                      state_class: measurement
+                    - name: "Bonsai Ambient Humidity"
+                      unique_id: bonsai_ambient_humidity
+                      value_template: '{{ "{{ value_json.humidity | round(0) }}" }}'
+                      unit_of_measurement: "%"
+                      device_class: humidity
+                      state_class: measurement
+                  binary_sensor:
+                    - name: "Bonsai Rain"
+                      unique_id: bonsai_rain
+                      value_template: '{{ "{{ value_json.is_raining }}" }}'
+                      device_class: moisture
     - repoURL: https://github.com/bruli-lab/k3s-infra.git
       targetRevision: main
       path: apps/home-assistant/manifests
