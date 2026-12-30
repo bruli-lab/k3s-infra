@@ -6,35 +6,44 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  source:
-    repoURL: https://charts.longhorn.io
-    chart: longhorn
-    targetRevision: v1.9.2
-    helm:
-      values: |
-        preUpgradeChecker:
-          jobEnabled: false
-        defaultSettings:
-          defaultReplicaCount: 2
-          defaultDataPath: /var/lib/longhorn
-        persistence:
-          defaultClass: true
-          defaultFsType: ext4
-        metrics:
-          serviceMonitor:
-            enabled: false
-            namespace: prometheus
-            labels:
-              release: prometheus
-        ingress:
-          enabled: true
-          ingressClassName: traefik
-          annotations:
-            traefik.ingress.kubernetes.io/router.entrypoints: web
-          host: longhorn.192.168.1.20.nip.io
-          tls: false
-          path: /
-          pathType: Prefix
+  sources:
+    - repoURL: https://charts.longhorn.io
+      chart: longhorn
+      targetRevision: v1.9.2
+      helm:
+        values: |
+          preUpgradeChecker:
+            jobEnabled: false
+          defaultSettings:
+            defaultReplicaCount: 2
+            defaultDataPath: /var/lib/longhorn
+          persistence:
+            defaultClass: true
+            defaultFsType: ext4
+          metrics:
+            serviceMonitor:
+              enabled: false
+              namespace: prometheus
+              labels:
+                release: prometheus
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: web
+            host: longhorn.192.168.1.20.nip.io
+            tls: false
+            path: /
+            pathType: Prefix
+          # Backups of the volumes: see infra/cluster-backup. Checking the
+          # bucket more often than once a day only adds S3 requests.
+          defaultBackupStore:
+            backupTarget: s3://bru-li-longhorn-backup@eu-west-1/
+            backupTargetCredentialSecret: longhorn-backup
+            pollInterval: 86400
+    - repoURL: https://github.com/bruli-lab/k3s-infra.git
+      targetRevision: main
+      path: apps/longhorn/manifests
 
   destination:
     server: https://kubernetes.default.svc

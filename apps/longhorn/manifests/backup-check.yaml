@@ -1,0 +1,102 @@
+# Longhorn does not tell when backups stop. This job pings healthchecks.io only
+# if every volume of the group "s3" has a backup of the last 26 hours.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backup-check
+  namespace: longhorn-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: backup-check
+  namespace: longhorn-system
+rules:
+  - apiGroups: ["longhorn.io"]
+    resources: ["volumes", "backups"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: backup-check
+  namespace: longhorn-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: backup-check
+subjects:
+  - kind: ServiceAccount
+    name: backup-check
+    namespace: longhorn-system
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-check
+  namespace: longhorn-system
+spec:
+  schedule: "0 9 * * *"
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app: backup-check
+        spec:
+          restartPolicy: Never
+          serviceAccountName: backup-check
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check
+              image: alpine/k8s:1.33.5
+              command: ["/bin/bash", "-euo", "pipefail", "-c"]
+              args:
+                - |
+                  kubectl get volumes.longhorn.io -n longhorn-system -l recurring-job-group.longhorn.io/s3=enabled -o json > /tmp/volumes
+                  kubectl get backups.longhorn.io -n longhorn-system -o json > /tmp/backups
+                  jq -n -r --slurpfile v /tmp/volumes --slurpfile b /tmp/backups '
+                    ($b[0].items | map(select(.status.state == "Completed"))
+                      | group_by(.status.volumeName)
+                      | map({key: .[0].status.volumeName, value: (map(.status.backupCreatedAt | fromdate) | max)})
+                      | from_entries) as $last
+                    | $v[0].items[]
+                    | (if (($last[.metadata.name] // 0) > now - 26 * 3600) then "ok" else "OLD" end)
+                      + " " + .status.kubernetesStatus.namespace + "/" + .status.kubernetesStatus.pvcName
+                      + " " + (($last[.metadata.name] // 0) | if . == 0 then "never" else todate end)' | tee /tmp/result
+                  [ "$(wc -l < /tmp/result)" -eq "$EXPECTED" ] || { echo "Expected $EXPECTED volumes"; exit 1; }
+                  if grep -q ^OLD /tmp/result; then exit 1; fi
+                  curl -fsS --max-time 10 --retry 3 --retry-all-errors --output /dev/null "$PING_URL"
+              env:
+                # Number of volumes in infra/cluster-backup/longhorn-volumes.sh
+                - { name: EXPECTED, value: "9" }
+                - { name: HOME, value: /tmp }
+                - name: PING_URL
+                  valueFrom:
+                    secretKeyRef: { name: longhorn-backup, key: PING_URL }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: { cpu: "50m", memory: "64Mi" }
+                limits: { memory: "256Mi" }
+          volumes:
+            - name: tmp
+              emptyDir: {}

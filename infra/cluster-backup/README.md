@@ -1,6 +1,9 @@
 # Cluster backups
 
-Encrypted backups with Stowmark in `s3://bru-li-cluster-backup` (`eu-west-1`),
+- HashiCorp Vault: encrypted with Stowmark (below).
+- Volumes: Longhorn (at the end).
+
+The Stowmark ones are in `s3://bru-li-cluster-backup` (`eu-west-1`),
 one repository per application. Every backup is kept, with a 30-day S3 Object
 Lock renewed daily. The cluster credentials cannot delete backups.
 Vaultwarden has its own: see `infra/vaultwarden-backup`.
@@ -61,3 +64,44 @@ bash ~/dev/personal_vault/secrets_plain/cluster-backup/restore-vault.sh ~/vault-
 On a new Vault of the same version with Raft storage: initialise and unseal it,
 run `vault operator raft snapshot restore -force vault.snap`, and unseal it again
 with the original keys. Then set up the automatic unseal again.
+
+## Volumes (Longhorn)
+
+Longhorn copies the volumes listed in `longhorn-volumes.sh` to
+`s3://bru-li-longhorn-backup` (`eu-west-1`): 7 daily copies (05:00 UTC) and 4
+weekly ones (Sundays, 07:00 UTC). Only the changed blocks are uploaded, and old
+copies are deleted. A volume that is not in the list is never copied.
+
+- **Not encrypted before leaving home**, only by AWS at rest. That is why
+  PostgreSQL, HashiCorp Vault and Vaultwarden are not here.
+- The credentials can delete the copies: Longhorn needs it for the retention.
+- `backup-check` runs every day at 09:00 and pings healthchecks.io only if every
+  volume has a recent copy.
+- AWS Budgets sends an email at 4 USD in a month, or if the month is going to
+  exceed 5 USD, for the whole account. It does not stop anything.
+
+### Set up (once, before merging the manifests)
+
+1. Run `aws-setup-longhorn.sh` in AWS CloudShell. Keep the access key it prints.
+2. In healthchecks.io, create a check with a period of 1 day and a grace time of
+   2 hours. Copy its ping URL.
+3. With the tunnel to HashiCorp Vault open:
+
+   ```bash
+   (cd ~/dev/personal_vault && task open)
+   infra/cluster-backup/setup-longhorn.sh ~/dev/personal_vault/secrets_plain/cluster-backup
+   (cd ~/dev/personal_vault && task close)
+   ```
+
+4. Merge, and then choose the volumes:
+
+   ```bash
+   infra/cluster-backup/longhorn-volumes.sh
+   ```
+
+### Restore a volume
+
+In the Longhorn UI (http://longhorn.192.168.1.20.nip.io), Backup: choose the
+volume and a copy, and restore it with a new name to look inside it. To replace
+the original, stop the application first and create the PV and PVC from the
+restored volume with their original names.

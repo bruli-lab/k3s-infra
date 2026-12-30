@@ -1,0 +1,32 @@
+# Only the volumes in the group "s3" are copied. Never use the group "default":
+# it includes every volume without jobs, also Prometheus and Loki.
+# The volumes are chosen in infra/cluster-backup/longhorn-volumes.sh
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: s3-daily
+  namespace: longhorn-system
+spec:
+  name: s3-daily
+  task: backup
+  cron: "0 5 * * *"
+  groups: ["s3"]
+  retain: 7
+  concurrency: 1
+  labels: {}
+  parameters: {}
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: s3-weekly
+  namespace: longhorn-system
+spec:
+  name: s3-weekly
+  task: backup
+  cron: "0 7 * * 0"
+  groups: ["s3"]
+  retain: 4
+  concurrency: 1
+  labels: {}
+  parameters: {}
