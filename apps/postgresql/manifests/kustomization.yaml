@@ -7,3 +7,5 @@ resources:
   - service.yaml
   - statefulset-18.yaml
   - statefulset-19.yaml
+  - backup-externalsecret.yaml
+  - backup-cronjob.yaml

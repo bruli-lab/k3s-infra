@@ -1,6 +1,6 @@
 # Cluster backups
 
-- HashiCorp Vault: encrypted with Stowmark (below).
+- HashiCorp Vault and PostgreSQL: encrypted with Stowmark (below).
 - Volumes: Longhorn (at the end).
 
 The Stowmark ones are in `s3://bru-li-cluster-backup` (`eu-west-1`),
@@ -64,6 +64,44 @@ bash ~/dev/personal_vault/secrets_plain/cluster-backup/restore-vault.sh ~/vault-
 On a new Vault of the same version with Raft storage: initialise and unseal it,
 run `vault operator raft snapshot restore -force vault.snap`, and unseal it again
 with the original keys. Then set up the automatic unseal again.
+
+## PostgreSQL
+
+Every night at 04:20 the `postgres-backup` CronJob
+(`apps/postgresql/manifests/backup-cronjob.yaml`) exports the roles and every
+database, encrypts them with Stowmark and uploads them to
+`s3://bru-li-cluster-backup/postgres`. healthchecks.io sends an alert when the
+final ping does not arrive. New databases are included without changes.
+
+### Set up (once, after the one of HashiCorp Vault and before merging)
+
+1. In healthchecks.io, create a check with a period of 1 day and a grace time of
+   2 hours. Copy its ping URL.
+2. With the tunnel to HashiCorp Vault open:
+
+   ```bash
+   (cd ~/dev/personal_vault && task open)
+   infra/cluster-backup/setup-postgres.sh ~/dev/personal_vault/secrets_plain/cluster-backup
+   (cd ~/dev/personal_vault && task close)
+   ```
+
+### Back up now
+
+```bash
+kubectl create job -n postgres --from=cronjob/postgres-backup manual-$(date +%s)
+```
+
+### Restore test (every 6 months)
+
+It runs in a container without network and shows the rows of every table:
+
+```bash
+(cd ~/dev/personal_vault && task open)
+bash ~/dev/personal_vault/secrets_plain/cluster-backup/restore-postgres.sh ~/postgres-restore
+(cd ~/dev/personal_vault && task clean)
+```
+
+To recover one database in the cluster, use its `.dump` file with `pg_restore`.
 
 ## Volumes (Longhorn)
 

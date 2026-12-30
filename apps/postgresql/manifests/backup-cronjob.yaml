@@ -1,0 +1,124 @@
+# Nightly encrypted backup of PostgreSQL to S3. Every step must succeed
+# before the next one runs. The last one pings healthchecks.io: the alert is
+# sent when the ping does not arrive.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: postgres
+spec:
+  schedule: "20 4 * * *"
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # Roles and every database, also the ones created later
+            - name: prepare
+              image: postgres:19
+              command: ["/bin/bash", "-euo", "pipefail", "-c"]
+              args:
+                - |
+                  pg_dumpall --globals-only > /backup/globals.sql
+                  dbs="$(psql -d postgres -Atc "select datname from pg_database where datallowconn and not datistemplate and datname <> 'postgres'")"
+                  test -n "$dbs"
+                  while read -r db; do
+                    pg_dump -Fc -C -d "$db" -f "/backup/$db.dump"
+                    echo "$db $(stat -c %s "/backup/$db.dump") bytes"
+                  done <<< "$dbs"
+              env:
+                - { name: PGHOST, value: postgres }
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: { name: postgres-admin-secret, key: POSTGRES_USER }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: postgres-admin-secret, key: POSTGRES_PASSWORD }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+                - { name: tmp, mountPath: /tmp }
+              securityContext: &restricted
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: { cpu: "50m", memory: "64Mi" }
+                limits: { memory: "256Mi" }
+            - name: snapshot
+              image: ghcr.io/bruli-lab/stowmark:v1.15.0
+              args: ["snapshot", "create", "/backup", "--repo", "s3://bru-li-cluster-backup/postgres", "--private-key", "/keys/stowmark-private.pem", "--no-progress"]
+              env: &aws
+                - name: AWS_REGION
+                  value: eu-west-1
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef: { name: postgres-backup, key: AWS_ACCESS_KEY_ID }
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: { name: postgres-backup, key: AWS_SECRET_ACCESS_KEY }
+              volumeMounts: &mounts
+                - { name: backup, mountPath: /backup, readOnly: true }
+                - { name: key, mountPath: /keys, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+              securityContext: *restricted
+              resources: &resources
+                requests: { cpu: "50m", memory: "64Mi" }
+                limits: { memory: "512Mi" }
+            - name: extend-retention
+              image: ghcr.io/bruli-lab/stowmark:v1.15.0
+              args: ["retention", "extend", "--repo", "s3://bru-li-cluster-backup/postgres", "--private-key", "/keys/stowmark-private.pem", "--no-progress"]
+              env: *aws
+              volumeMounts: *mounts
+              securityContext: *restricted
+              resources: *resources
+            - name: check
+              image: ghcr.io/bruli-lab/stowmark:v1.15.0
+              args: ["check", "--read-data", "--repo", "s3://bru-li-cluster-backup/postgres", "--private-key", "/keys/stowmark-private.pem", "--no-progress"]
+              env: *aws
+              volumeMounts: *mounts
+              securityContext: *restricted
+              resources: *resources
+          containers:
+            - name: ping
+              image: curlimages/curl:8.24.0
+              command: ["curl"]
+              args: ["-fsS", "--max-time", "10", "--retry", "3", "--retry-all-errors", "--output", "/dev/null", "$(PING_URL)"]
+              env:
+                - name: PING_URL
+                  valueFrom:
+                    secretKeyRef: { name: postgres-backup, key: PING_URL }
+              securityContext: *restricted
+              resources:
+                requests: { cpu: "10m", memory: "16Mi" }
+                limits: { memory: "64Mi" }
+          volumes:
+            - name: key
+              secret:
+                secretName: postgres-backup
+                items:
+                  - { key: PRIVATE_KEY, path: stowmark-private.pem }
+            - name: backup
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
