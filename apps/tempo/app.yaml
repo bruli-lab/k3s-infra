@@ -17,8 +17,9 @@ spec:
       values: |
         fullnameOverride: tempo
 
+        # Not used: the traces are stored in the local disk of the ingester
         minio:
-          enabled: true
+          enabled: false
 
         traces:
           otlp:

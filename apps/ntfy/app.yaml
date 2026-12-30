@@ -33,15 +33,9 @@ spec:
           type: ClusterIP
           port: 80
 
+        # The Cloudflare tunnel goes straight to the service
         ingress:
-          enabled: true
-          ingressClassName: cloudflare
-          hosts:
-            - host: ntfy.bru-li.me
-              paths:
-                - path: /
-                  pathType: Prefix
-          tls: []
+          enabled: false
 
   destination:
     server: https://kubernetes.default.svc
