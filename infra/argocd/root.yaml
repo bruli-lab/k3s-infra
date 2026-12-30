@@ -1,0 +1,29 @@
+# Creates every application in apps/. Only for a new cluster: see
+# infra/cluster-backup/README.md
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  destination:
+    namespace: argocd
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+    directory:
+      include: '**/app.y*ml'
+      jsonnet: {}
+      recurse: true
+    path: apps
+    repoURL: https://github.com/bruli/k3s-infra.git
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - ApplyOutOfSyncOnly=true
+    - PrunePropagationPolicy=foreground
+    - PruneLast=true

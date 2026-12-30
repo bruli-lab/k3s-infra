@@ -6,44 +6,47 @@ metadata:
 spec:
   project: default
 
-  source:
-    repoURL: https://helm.influxdata.com/
-    chart: influxdb2
-    targetRevision: 2.1.2
-    helm:
-      releaseName: influxdb
-      values: |
-        pdb:
-          create: true
-          minAvailable: null
-          maxUnavailable: 1
-          
-        adminUser:
-          organization: home
-          bucket: bonsai-data
-          user: admin
-          retention_policy: 30d
-          existingSecret: influxdb-auth
+  sources:
+    - repoURL: https://helm.influxdata.com/
+      chart: influxdb2
+      targetRevision: 2.1.2
+      helm:
+        releaseName: influxdb
+        values: |
+          pdb:
+            create: true
+            minAvailable: null
+            maxUnavailable: 1
 
-        persistence:
-          enabled: true
-          size: 20Gi
-          storageClass: longhorn
+          adminUser:
+            organization: home
+            bucket: bonsai-data
+            user: admin
+            retention_policy: 30d
+            existingSecret: influxdb-auth
 
-        service:
-          type: ClusterIP
-          port: 80
+          persistence:
+            enabled: true
+            size: 20Gi
+            storageClass: longhorn
 
-        ingress:
-          enabled: false
+          service:
+            type: ClusterIP
+            port: 80
 
-        resources:
-          requests:
-            cpu: 100m
-            memory: 256Mi
-          limits:
-            cpu: 1000m
-            memory: 1Gi
+          ingress:
+            enabled: false
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+    - repoURL: https://github.com/bruli-lab/k3s-infra.git
+      targetRevision: main
+      path: apps/influxdb/manifests
 
   destination:
     server: https://kubernetes.default.svc

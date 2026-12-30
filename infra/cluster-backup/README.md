@@ -143,3 +143,24 @@ In the Longhorn UI (http://longhorn.192.168.1.20.nip.io), Backup: choose the
 volume and a copy, and restore it with a new name to look inside it. To replace
 the original, stop the application first and create the PV and PVC from the
 restored volume with their original names.
+
+## Rebuild the cluster from zero
+
+1. HashiCorp Vault, if `home-server` is also lost: "Restore for real", above.
+2. Install k3s and ArgoCD.
+3. Create by hand the only secret that is not in Git nor comes from Vault: the
+   token that lets External Secrets read Vault.
+
+   ```bash
+   kubectl create namespace external-secrets
+   read -rs T && kubectl create secret generic vault-token -n external-secrets --from-literal=token="$T"; unset T
+   ```
+
+4. `kubectl apply -f infra/argocd/root.yaml`. The rest of the secrets are created
+   from Vault.
+5. Before the applications write new data, restore their volumes from Longhorn
+   and the databases from the PostgreSQL backup, and Vaultwarden from its own.
+
+This order has not been tested as a whole.
+
+`store-secrets.sh` was used once, to copy to Vault the secrets created by hand.

@@ -8,81 +8,84 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: home-assistant
-  source:
-    repoURL: http://pajikos.github.io/home-assistant-helm-chart/
-    chart: home-assistant
-    targetRevision: 0.3.47
-    helm:
-      releaseName: home-assistant
-      valuesObject:
-        controller:
-          type: StatefulSet
+  sources:
+    - repoURL: http://pajikos.github.io/home-assistant-helm-chart/
+      chart: home-assistant
+      targetRevision: 0.3.47
+      helm:
+        releaseName: home-assistant
+        valuesObject:
+          controller:
+            type: StatefulSet
 
-        persistence:
-          enabled: true
-          size: 10Gi
-          accessMode: ReadWriteOnce
-          storageClass: longhorn
+          persistence:
+            enabled: true
+            size: 10Gi
+            accessMode: ReadWriteOnce
+            storageClass: longhorn
 
-        ingress:
-          enabled: true
-          hosts:
-            - host: ha.bru-li.me
-              paths:
-                - path: /
-                  pathType: Prefix
-          tls:
-            - secretName: home-assistant-tls
-              hosts:
-                - ha.bru-li.me
+          ingress:
+            enabled: true
+            hosts:
+              - host: ha.bru-li.me
+                paths:
+                  - path: /
+                    pathType: Prefix
+            tls:
+              - secretName: home-assistant-tls
+                hosts:
+                  - ha.bru-li.me
 
-        additionalVolumes:
-          - name: ha-secrets
-            secret:
-              secretName: home-assistant-secrets
+          additionalVolumes:
+            - name: ha-secrets
+              secret:
+                secretName: home-assistant-secrets
 
-        additionalMounts:
-          - name: ha-secrets
-            mountPath: /config/secrets.yaml
-            subPath: secrets.yaml
-            readOnly: true
+          additionalMounts:
+            - name: ha-secrets
+              mountPath: /config/secrets.yaml
+              subPath: secrets.yaml
+              readOnly: true
 
-        configuration:
-          enabled: true
-          forceInit: true
-          trusted_proxies:
-            - 10.42.0.0/16
-            - 10.43.0.0/16
-          templateConfig: |-
-            default_config:
+          configuration:
+            enabled: true
+            forceInit: true
+            trusted_proxies:
+              - 10.42.0.0/16
+              - 10.43.0.0/16
+            templateConfig: |-
+              default_config:
 
-            http:
-              use_x_forwarded_for: true
-              ip_ban_enabled: true
-              login_attempts_threshold: 10
-              trusted_proxies:
-                - 10.42.0.0/16
-                - 10.43.0.0/16
+              http:
+                use_x_forwarded_for: true
+                ip_ban_enabled: true
+                login_attempts_threshold: 10
+                trusted_proxies:
+                  - 10.42.0.0/16
+                  - 10.43.0.0/16
 
-            frontend:
-              themes: !include_dir_merge_named themes
+              frontend:
+                themes: !include_dir_merge_named themes
 
-            automation: !include automations.yaml
-            script: !include scripts.yaml
-            scene: !include scenes.yaml
+              automation: !include automations.yaml
+              script: !include scripts.yaml
+              scene: !include scenes.yaml
 
-            influxdb:
-              measurement_attr: entity_id
-              tags:
-                  source: home_assistant
-              tags_attributes:
-                - friendly_name
-                - unit_of_measurement
-              include:
-                entity_globs:
-                  - sensor.bonsai_*_soil_moisture
-                  - sensor.bonsai_*_soil_moisture_voltage
-                  - sensor.bonsai_*_soil_temperature
+              influxdb:
+                measurement_attr: entity_id
+                tags:
+                    source: home_assistant
+                tags_attributes:
+                  - friendly_name
+                  - unit_of_measurement
+                include:
+                  entity_globs:
+                    - sensor.bonsai_*_soil_moisture
+                    - sensor.bonsai_*_soil_moisture_voltage
+                    - sensor.bonsai_*_soil_temperature
+    - repoURL: https://github.com/bruli-lab/k3s-infra.git
+      targetRevision: main
+      path: apps/home-assistant/manifests
 
   syncPolicy:
     automated:
