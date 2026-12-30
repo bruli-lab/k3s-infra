@@ -10,46 +10,22 @@ spec:
     namespace: observability
 
   source:
-    repoURL: https://grafana.github.io/helm-charts
-    chart: tempo-distributed
-    targetRevision: 1.61.3
+    repoURL: https://grafana-community.github.io/helm-charts
+    chart: tempo
+    targetRevision: 3.2.2
     helm:
       values: |
         fullnameOverride: tempo
 
-        # Not used: the traces are stored in the local disk of the ingester
-        minio:
-          enabled: false
+        tempo:
+          retention: 336h # 14 days
+          reportingEnabled: false
 
-        traces:
-          otlp:
-            grpc:
-              enabled: true
-            http:
-              enabled: true
-
-        distributor:
-          replicas: 1
-
-        ingester:
-          replicas: 1
-          config:
-            replication_factor: 1
-
-        querier:
-          replicas: 1
-
-        queryFrontend:
-          replicas: 1
-
-        compactor:
-          replicas: 1
-
-        metricsGenerator:
-          enabled: false
-
-        serviceMonitor:
-          enabled: false
+        # Without a backup in S3: the traces are not worth recovering
+        persistence:
+          enabled: true
+          storageClassName: longhorn
+          size: 5Gi
 
   syncPolicy:
     automated:
