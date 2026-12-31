@@ -57,6 +57,12 @@ spec:
           datasources:
             datasources.yaml:
               apiVersion: 1
+              # Creats a mà i buits; es pot treure un cop esborrats
+              deleteDatasources:
+                - name: influxdb
+                  orgId: 1
+                - name: grafana-azure-monitor-datasource
+                  orgId: 1
               datasources:
                 - name: Prometheus
                   type: prometheus
