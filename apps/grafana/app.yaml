@@ -9,62 +9,66 @@ spec:
     server: https://kubernetes.default.svc
     namespace: monitoring
 
-  source:
-    repoURL: https://grafana.github.io/helm-charts
-    chart: grafana
-    targetRevision: 8.6.2
-    helm:
-      values: |
-        adminUser: admin
-        adminPassword: "admin"
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: grafana
+      targetRevision: 8.6.2
+      helm:
+        values: |
+          # Ve de Vault: manifests/externalsecret.yaml
+          admin:
+            existingSecret: grafana-admin
 
-        persistence:
-          enabled: true
-          size: 5Gi
-          storageClassName: longhorn
-
-        service:
-          type: ClusterIP
-          port: 80
-
-        # Sidecar que recull ConfigMaps/Secrets amb dashboards. El chart ja crea el
-        # provider que els llegeix: un segon provider sobre la mateixa carpeta fa
-        # que Grafana deixi de desar els canvis.
-        sidecar:
-          dashboards:
+          persistence:
             enabled: true
-            label: grafana_dashboard        # etiqueta que mirarà el sidecar
-            folderAnnotation: grafana_folder # anotació opcional per carpeta a Grafana
-            searchNamespace: ALL      # o "ALL" si vols tots els namespaces
+            size: 5Gi
+            storageClassName: longhorn
 
-        # Datasource Prometheus
-        datasources:
-          datasources.yaml:
-            apiVersion: 1
-            datasources:
-              - name: Prometheus
-                type: prometheus
-                access: proxy
-                isDefault: true
-                url: http://prometheus-server.monitoring.svc.cluster.local
+          service:
+            type: ClusterIP
+            port: 80
 
-        ingress:
-          enabled: true
-          ingressClassName: traefik
-          annotations:
-            traefik.ingress.kubernetes.io/router.entrypoints: websecure
-            traefik.ingress.kubernetes.io/router.tls: "true"
-          path: /
-          pathType: Prefix
-          hosts:
-            - grafana.192.168.1.20.nip.io
-          tls:
-            - secretName: grafana-tls
-              hosts:
-                - grafana.192.168.1.20.nip.io
+          # Sidecar que recull ConfigMaps/Secrets amb dashboards. El chart ja crea el
+          # provider que els llegeix: un segon provider sobre la mateixa carpeta fa
+          # que Grafana deixi de desar els canvis.
+          sidecar:
+            dashboards:
+              enabled: true
+              label: grafana_dashboard        # etiqueta que mirarà el sidecar
+              folderAnnotation: grafana_folder # anotació opcional per carpeta a Grafana
+              searchNamespace: ALL      # o "ALL" si vols tots els namespaces
 
-        deploymentStrategy:
-          type: Recreate
+          # Datasource Prometheus
+          datasources:
+            datasources.yaml:
+              apiVersion: 1
+              datasources:
+                - name: Prometheus
+                  type: prometheus
+                  access: proxy
+                  isDefault: true
+                  url: http://prometheus-server.monitoring.svc.cluster.local
+
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: websecure
+              traefik.ingress.kubernetes.io/router.tls: "true"
+            path: /
+            pathType: Prefix
+            hosts:
+              - grafana.192.168.1.20.nip.io
+            tls:
+              - secretName: grafana-tls
+                hosts:
+                  - grafana.192.168.1.20.nip.io
+
+          deploymentStrategy:
+            type: Recreate
+    - repoURL: https://github.com/bruli-lab/k3s-infra.git
+      targetRevision: main
+      path: apps/grafana/manifests
 
   syncPolicy:
     automated:
