@@ -38,7 +38,22 @@ spec:
               folderAnnotation: grafana_folder # anotació opcional per carpeta a Grafana
               searchNamespace: ALL      # o "ALL" si vols tots els namespaces
 
-          # Datasource Prometheus
+          # Credencials dels datasources: manifests/externalsecret-datasources.yaml
+          envValueFrom:
+            INFLUXDB_TOKEN:
+              secretKeyRef:
+                name: grafana-datasources
+                key: influxdb-token
+            POSTGRES_USER:
+              secretKeyRef:
+                name: grafana-datasources
+                key: postgres-user
+            POSTGRES_PASSWORD:
+              secretKeyRef:
+                name: grafana-datasources
+                key: postgres-password
+
+          # Els dashboards busquen els datasources pel uid: no canviar-los
           datasources:
             datasources.yaml:
               apiVersion: 1
@@ -48,6 +63,44 @@ spec:
                   access: proxy
                   isDefault: true
                   url: http://prometheus-server.monitoring.svc.cluster.local
+                - name: influxdb2
+                  uid: dfg2i6c4n4yrke
+                  type: influxdb
+                  access: proxy
+                  url: http://influxdb-influxdb2.influxdb.svc.cluster.local:80
+                  jsonData:
+                    version: Flux
+                    httpMode: POST
+                    organization: home
+                    defaultBucket: bonsai-data
+                  secureJsonData:
+                    token: $INFLUXDB_TOKEN
+                - name: loki
+                  uid: cfgvxiaq753i8d
+                  type: loki
+                  access: proxy
+                  url: http://loki-gateway.monitoring.svc.cluster.local
+                - name: tempo
+                  uid: bfgzworpv3o5ca
+                  type: tempo
+                  access: proxy
+                  url: http://tempo.observability.svc.cluster.local:3200
+                - name: grafana-postgresql-datasource-1
+                  uid: dfqf8ftzc7rpcf
+                  type: grafana-postgresql-datasource
+                  access: proxy
+                  url: postgres.postgres.svc.cluster.local:5432
+                  user: $POSTGRES_USER
+                  jsonData:
+                    database: watersystem_ml
+                    sslmode: disable
+                    postgresVersion: 1700
+                    maxOpenConns: 100
+                    maxIdleConns: 100
+                    maxIdleConnsAuto: true
+                    connMaxLifetime: 14400
+                  secureJsonData:
+                    password: $POSTGRES_PASSWORD
 
           ingress:
             enabled: true
