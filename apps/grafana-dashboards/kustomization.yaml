@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
     - dashboard-pinger.yaml
     - dashboard-cluster.yaml
-    - dashboard-alerter.yaml
     - dashboard-nats.yaml
     - dashboard-pinger-exporter.yaml
     - dashboard-water-system.yaml
