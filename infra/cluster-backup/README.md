@@ -147,8 +147,18 @@ restored volume with their original names.
 ## Rebuild the cluster from zero
 
 1. HashiCorp Vault, if `home-server` is also lost: "Restore for real", above.
-2. Install k3s and ArgoCD.
-3. Create by hand the only secret that is not in Git nor comes from Vault: the
+2. Install k3s, and then kube-vip and Traefik: see `infra/kube-vip/README.md`.
+3. Install ArgoCD, from the root of this repository, with the version and the
+   values that are in Git:
+
+   ```bash
+   version="$(sed -n 's/^ *targetRevision: \([0-9].*\)/\1/p' apps/argocd/app.yaml)"
+   helm install argo-cd argo-cd --repo https://argoproj.github.io/argo-helm \
+     --version "$version" --namespace argocd --create-namespace --wait \
+     -f infra/argocd/values.yaml
+   ```
+
+4. Create by hand the only secret that is not in Git nor comes from Vault: the
    token that lets External Secrets read Vault.
 
    ```bash
@@ -156,9 +166,16 @@ restored volume with their original names.
    read -rs T && kubectl create secret generic vault-token -n external-secrets --from-literal=token="$T"; unset T
    ```
 
-4. `kubectl apply -f infra/argocd/root.yaml`. The rest of the secrets are created
-   from Vault.
-5. Before the applications write new data, restore their volumes from Longhorn
+5. `kubectl apply -f infra/argocd/root.yaml`. The rest of the secrets are created
+   from Vault, and ArgoCD starts to manage itself (`apps/argocd/app.yaml`).
+6. When the `argocd` application is `Synced`, delete the record of Helm. From then
+   on, ArgoCD is only changed in Git, and `helm uninstall` would delete it:
+
+   ```bash
+   kubectl delete secret -n argocd -l owner=helm,name=argo-cd
+   ```
+
+7. Before the applications write new data, restore their volumes from Longhorn
    and the databases from the PostgreSQL backup, and Vaultwarden from its own.
 
 This order has not been tested as a whole.
