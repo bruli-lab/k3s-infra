@@ -1,0 +1,26 @@
+# ArgoCD manages itself. Without finalizer nor prune on purpose: deleting this
+# application must never delete ArgoCD.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      targetRevision: 9.1.0
+      helm:
+        releaseName: argo-cd
+        valueFiles:
+          - $values/infra/argocd/values.yaml
+    - repoURL: https://github.com/bruli-lab/k3s-infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

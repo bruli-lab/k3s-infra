@@ -1,0 +1,13 @@
+# Used by apps/argocd/app.yaml and by the first installation of a new cluster:
+# see infra/cluster-backup/README.md
+applicationSet:
+  enabled: true
+controller:
+  metrics:
+    enabled: true
+repoServer:
+  metrics:
+    enabled: true
+server:
+  service:
+    type: NodePort

@@ -13,6 +13,12 @@
       "matchPackageNames": ["longhorn"],
       "matchDatasources": ["helm"],
       "separateMultipleMinor": true
+    },
+    {
+      "description": "ArgoCD 3.6 needs Kubernetes 1.34: raise the limit after upgrading k3s",
+      "matchPackageNames": ["argo-cd"],
+      "matchDatasources": ["helm"],
+      "allowedVersions": "<=10.11.7"
     }
   ]
 }
