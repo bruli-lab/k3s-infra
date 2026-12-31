@@ -36,7 +36,7 @@ spec:
             # The token can only take snapshots and expires after 30 days
             # without being renewed. The snapshot is already encrypted by Vault.
             - name: prepare
-              image: hashicorp/vault:1.16.2
+              image: hashicorp/vault:2.2.3
               command: ["/bin/sh", "-euc"]
               args:
                 - |

@@ -10,7 +10,7 @@ umask 077
 here="$(dirname "$(readlink -f "$0")")"
 dest="${1:?Usage: restore-vault.sh <empty folder> [snapshot id]}"
 name=vault-restore-test
-image="${VAULT_IMAGE:-hashicorp/vault:1.16.2}"
+image="${VAULT_IMAGE:-hashicorp/vault:2.2.3}"
 # shellcheck source=/dev/null
 . "$here/aws.env"
 
