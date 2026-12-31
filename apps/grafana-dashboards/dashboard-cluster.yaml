@@ -992,7 +992,7 @@ data:
           "pluginVersion": "11.3.1",
           "targets": [
             {
-              "expr": "up{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", instance=~\"$node\"}",
+              "expr": "up{job=\"kubernetes-nodes-cadvisor\", instance=~\"$node\"}",
               "legendFormat": "{{instance}}",
               "refId": "A"
             }

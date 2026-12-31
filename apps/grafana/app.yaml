@@ -27,29 +27,15 @@ spec:
           type: ClusterIP
           port: 80
 
-        # Sidecar que recull ConfigMaps/Secrets amb dashboards
+        # Sidecar que recull ConfigMaps/Secrets amb dashboards. El chart ja crea el
+        # provider que els llegeix: un segon provider sobre la mateixa carpeta fa
+        # que Grafana deixi de desar els canvis.
         sidecar:
           dashboards:
             enabled: true
             label: grafana_dashboard        # etiqueta que mirarà el sidecar
             folderAnnotation: grafana_folder # anotació opcional per carpeta a Grafana
             searchNamespace: ALL      # o "ALL" si vols tots els namespaces
-
-        # Provider que llegeix els dashboards generats pel sidecar
-        dashboardProviders:
-          dashboardproviders.yaml:
-            apiVersion: 1
-            providers:
-              - name: default
-                orgId: 1
-                folder: ""
-                type: file
-                disableDeletion: false
-                editable: true
-                allowUiUpdates: true
-                updateIntervalSeconds: 30
-                options:
-                  path: /tmp/dashboards      # ruta on el sidecar deixa els JSON
 
         # Datasource Prometheus
         datasources:

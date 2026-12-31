@@ -12,7 +12,6 @@ spec:
     repoURL: "https://github.com/bruli-lab/k3s-infra.git"
     targetRevision: "main"
     path: apps/grafana-dashboards
-    kustomize: {}
   syncPolicy:
     automated:
       prune: true

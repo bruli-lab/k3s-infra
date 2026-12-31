@@ -23,19 +23,6 @@ spec:
             storageClass: longhorn
 
         extraScrapeConfigs: |
-          - job_name: 'nats-exporter'
-            metrics_path: /metrics
-            static_configs:
-              - targets:
-                  - 'nats-exporter-prometheus-nats-exporter.monitoring.svc.cluster.local:7777'
-
-          - job_name: 'pinger-exporter'
-            metrics_path: /metrics
-            scrape_interval: 15s
-            static_configs:
-              - targets:
-                  - 'pinger-exporter.pinger-exporter.svc.cluster.local:80'
-
           - job_name: 'waterSystem'
             metrics_path: /metrics
             scrape_interval: 15s
